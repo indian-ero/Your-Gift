@@ -220,17 +220,6 @@
     .reward-row-label { color: var(--text-secondary); }
     .reward-row-val { font-family: var(--font-mono); font-weight: 700; color: var(--gold-100); }
 
-    .redeem-code-box { margin: 14px 0; padding: 14px; border-radius: 14px; background: rgba(5, 8, 14, 0.95); border: 1px dashed rgba(212, 175, 55, 0.45); }
-    .redeem-code-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .redeem-code-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold-300); }
-    .unlock-badge { padding: 3px 9px; border-radius: 999px; background: rgba(50, 213, 131, 0.14); border: 1px solid rgba(50, 213, 131, 0.38); color: #6ce9a6; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .redeem-code-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .redeem-code-text { font-family: var(--font-mono); font-size: 15px; font-weight: 700; letter-spacing: 0.08em; color: #fff3c4; word-break: break-all; user-select: all; }
-    .copy-code-btn {
-      flex-shrink: 0; padding: 7px 13px; border-radius: 8px; border: 1px solid rgba(212, 175, 55, 0.45);
-      background: rgba(212, 175, 55, 0.15); color: var(--gold-100); font-family: var(--font-sans); font-size: 12px; font-weight: 700; cursor: pointer;
-    }
-
     .status-chip { padding: 4px 10px; border-radius: 999px; background: rgba(50, 213, 131, 0.12); border: 1px solid rgba(50, 213, 131, 0.35); color: #6ce9a6; font-size: 11px; font-weight: 700; text-transform: uppercase; }
     .reward-note { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); margin: 10px 0 16px; text-align: center; }
 
@@ -303,7 +292,7 @@
     <section id="wheel-stage" aria-label="Spin Wheel Stage">
       <div class="stage-header">
         <h2 class="stage-title">Prime Fortune Wheel</h2>
-        <p class="stage-sub">Spin the wheel with your Hifami ID to win instant rewards &amp; redeem codes.</p>
+        <p class="stage-sub">Spin the wheel with your Hifami ID to win instant rewards.</p>
       </div>
 
       <div id="wheel-layout" class="wheel-layout">
@@ -370,18 +359,7 @@
           <div class="reward-row"><span class="reward-row-label">Reward Amount</span><span id="reward-prize-label" class="reward-row-val">₹0</span></div>
           <div class="reward-row" style="border-bottom:none;"><span class="reward-row-label">Status</span><span class="status-chip">Recorded</span></div>
 
-          <div class="redeem-code-box">
-            <div class="redeem-code-top">
-              <span class="redeem-code-label">Redeem Code</span>
-              <span class="unlock-badge">Unlocked</span>
-            </div>
-            <div class="redeem-code-row">
-              <span id="reward-redeem-code" class="redeem-code-text">-</span>
-              <button id="copy-code-btn" type="button" class="copy-code-btn">Copy</button>
-            </div>
-          </div>
-
-          <p class="reward-note">Copy your Redeem Code above. Your reward has been saved under your Hifami ID.</p>
+          <p class="reward-note">Your reward has been saved under your Hifami ID.</p>
           <button id="reward-close-btn" type="button" class="btn-prime" style="height:46px;">Done</button>
         </div>
 
@@ -483,8 +461,6 @@
     const rewardConfirmBlock = document.getElementById("reward-confirm-block");
     const rewardHifamiId = document.getElementById("reward-hifami-id");
     const rewardPrizeLabel = document.getElementById("reward-prize-label");
-    const rewardRedeemCode = document.getElementById("reward-redeem-code");
-    const copyCodeBtn = document.getElementById("copy-code-btn");
     const rewardCloseBtn = document.getElementById("reward-close-btn");
     const badLuckBlock = document.getElementById("bad-luck-block");
     const badLuckCloseBtn = document.getElementById("bad-luck-close-btn");
@@ -569,8 +545,8 @@
       drawWheel(currentRotation);
       updateSpinControlsUI();
 
-      if (!isSpinning && !winModal.classList.contains("open") && currentUser.lastRedeemCode && (Number(currentUser.spinsUsed) || 0) >= userSpinLimit && (Number(currentUser.lastWinAmount) || 0) > 0) {
-        populateWinUI(currentUser.lastPrizeLabel || ("₹" + currentUser.lastWinAmount), Number(currentUser.lastWinAmount), currentUser.lastRedeemCode);
+      if (!isSpinning && !winModal.classList.contains("open") && (Number(currentUser.spinsUsed) || 0) >= userSpinLimit && (Number(currentUser.lastWinAmount) || 0) > 0) {
+        populateWinUI(currentUser.lastPrizeLabel || ("₹" + currentUser.lastWinAmount), Number(currentUser.lastWinAmount));
         panelContentSlot.appendChild(outcomeBodySlot);
         postSpinPanel.classList.add("visible");
         wheelLayout.classList.add("has-summary");
@@ -616,7 +592,7 @@
       if (!snap.exists()) {
         await set(userRef, {
           userId: cleanId, hifamiId: cleanId, spinsUsed: 0, totalSpins: 0, totalRewards: 0,
-          lastRedeemCode: "", lastPrizeLabel: "", lastWinAmount: 0, createdAt: Date.now()
+          lastPrizeLabel: "", lastWinAmount: 0, createdAt: Date.now()
         });
       }
       localStorage.setItem("prime_hifami_id", cleanId);
@@ -773,26 +749,7 @@
       requestAnimationFrame(animateSpin);
     });
 
-    async function claimRedeemCodeForAmount(amount) {
-      try {
-        const codesSnap = await get(ref(db, "redeemCodes"));
-        if (codesSnap.exists()) {
-          for (const [key, item] of Object.entries(codesSnap.val())) {
-            if (item && !item.used && Number(item.amount) === amount && item.code) {
-              const tx = await runTransaction(ref(db, `redeemCodes/${key}`), (c) => {
-                if (!c || c.used) return;
-                c.used = true; c.claimedBy = currentUserId; c.claimedAt = Date.now();
-                return c;
-              });
-              if (tx.committed && tx.snapshot.exists()) return tx.snapshot.val().code;
-            }
-          }
-        }
-      } catch (err) {}
-      return `PSV-${amount}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-    }
-
-    function populateWinUI(prizeLabel, amount, redeemCode) {
+    function populateWinUI(prizeLabel, amount) {
       modalWonAmount.textContent = prizeLabel;
       panelWonAmount.textContent = prizeLabel;
 
@@ -820,7 +777,6 @@
         panelWonAmount.classList.remove("bad-luck");
         rewardHifamiId.textContent = currentUserId;
         rewardPrizeLabel.textContent = prizeLabel;
-        rewardRedeemCode.textContent = redeemCode || "-";
         rewardConfirmBlock.classList.remove("hidden");
         badLuckBlock.classList.add("hidden");
       }
@@ -830,15 +786,12 @@
       const amount = Number(prize.amount) || 0;
       const isBadLuck = amount <= 0;
       const stopTime = Date.now();
-      let redeemCode = "";
 
       spinStatus.innerHTML = isBadLuck
         ? `Landed on <strong style="color:#ff7a70;">${escapeHtml(prize.label)}</strong>`
         : `Landed on <strong style="color:var(--gold-300);">${escapeHtml(prize.label)}</strong>!`;
 
       try {
-        if (!isBadLuck) redeemCode = await claimRedeemCodeForAmount(amount);
-
         const txResult = await runTransaction(ref(db, `users/${currentUserId}`), (u) => {
           if (!u) return u;
           const used = Number(u.spinsUsed) || 0;
@@ -848,7 +801,6 @@
           u.totalRewards = (Number(u.totalRewards) || 0) + amount;
           u.lastSpinAt = Date.now();
           if (!isBadLuck) {
-            u.lastRedeemCode = redeemCode;
             u.lastPrizeLabel = prize.label;
             u.lastWinAmount = amount;
           }
@@ -864,7 +816,7 @@
 
         await push(ref(db, "spins"), {
           userId: currentUserId, hifamiId: currentUserId, prizeId: prize.id,
-          prizeLabel: prize.label, amount, redeemCode: isBadLuck ? "" : redeemCode, timestamp: Date.now()
+          prizeLabel: prize.label, amount, timestamp: Date.now()
         });
       } catch (err) {
         console.error("Failed to persist spin:", err);
@@ -874,33 +826,12 @@
       const remainingDelay = Math.max(0, 950 - (Date.now() - stopTime));
       setTimeout(() => {
         isSpinning = false;
-        populateWinUI(prize.label, amount, redeemCode);
+        populateWinUI(prize.label, amount);
         if (!isBadLuck) launchGoldenParticles();
         updateSpinControlsUI();
         openWinModal();
       }, remainingDelay);
     }
-
-    copyCodeBtn.addEventListener("click", async () => {
-      const code = rewardRedeemCode.textContent.trim();
-      if (!code || code === "-") return;
-      let copied = false;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(code);
-          copied = true;
-        }
-      } catch (e) {}
-      if (!copied) {
-        const ta = document.createElement("textarea");
-        ta.value = code; ta.style.position = "fixed"; ta.style.opacity = "0";
-        document.body.appendChild(ta); ta.focus(); ta.select();
-        try { copied = document.execCommand("copy"); } catch (e) {}
-        document.body.removeChild(ta);
-      }
-      copyCodeBtn.textContent = copied ? "Copied!" : "Select & Copy";
-      setTimeout(() => { copyCodeBtn.textContent = "Copy"; }, 2000);
-    });
 
     function openWinModal() {
       if (outcomeBodySlot.parentElement !== modalCard) modalCard.appendChild(outcomeBodySlot);
